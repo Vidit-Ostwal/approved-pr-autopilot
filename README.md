@@ -12,7 +12,7 @@ If you maintain an active open-source repository, approving a PR is rarely the e
 4. **Enable auto-merge** once checks are green and the branch is up to date.
 5. **Drop it** if the contributor pushes new unreviewed commits, introduces a merge conflict, or CI genuinely keeps failing.
 
-**PR Shepherd** automates all of that using your existing `gh` CLI login. Every 5 minutes it polls your watched repositories, pulls every PR you've approved into its working memory (SQLite), diagnoses where each PR is stuck, and executes the next safe step until the PR is either **merged** or **stopped for human attention**.
+**PR Shepherd** automates all of that using your existing `gh` CLI login. Once an hour it looks for newly approved PRs and pulls them into its working memory (SQLite). Every minute it diagnoses each active PR and executes the next safe step until the PR is either **merged** or **stopped for human attention**.
 
 ---
 
@@ -32,7 +32,7 @@ A simple audit table of every PR against the exact actions PR Shepherd took (wor
 
 ## How It Works
 
-Every 5 minutes (configurable), PR Shepherd runs a reconciliation loop:
+Two loops run independently. Discovery runs every `intervalMinutes` (default 60). The working-memory loop runs every `reconcileIntervalMinutes` (default 1) and only touches PRs already being tracked:
 
 1. **Discover** open PRs you have approved and pin each PR to the exact `approved_sha` you reviewed.
 2. **Diagnose** each active PR top-to-bottom:
@@ -43,7 +43,7 @@ Every 5 minutes (configurable), PR Shepherd runs a reconciliation loop:
    - **CI failed** → Re-run failed jobs up to `maxCiReruns` times (default: `2`). If it still fails, assume something is wrong and stop tracking.
    - **Branch behind base** → Rebase onto base first (`REBASE`); if rebase isn't possible, fall back to a merge commit (`MERGE`), re-pin the new commit SHA, and keep tracking.
    - **Checks green & up to date** → Enable auto-merge (`SQUASH` by default).
-3. **Tombstone stopped PRs** by review ID so future 5-minute polls never re-add a stopped PR until you submit a new approval (or click **Resume** in the UI).
+3. **Tombstone stopped PRs** by review ID so later discovery passes never re-add a stopped PR until you submit a new approval (or click **Resume** in the UI).
 
 ---
 
@@ -63,7 +63,8 @@ cp config/pr-shepherd.example.json config/pr-shepherd.json
 ```json
 {
   "watch": ["your-org/your-repo"],
-  "intervalMinutes": 5,
+  "intervalMinutes": 60,
+  "reconcileIntervalMinutes": 1,
   "port": 4777,
   "dbPath": "data/pr-shepherd.sqlite",
   "defaults": {
@@ -85,7 +86,7 @@ cp config/pr-shepherd.example.json config/pr-shepherd.json
 ### 2. Run it
 
 ```bash
-# Start the 5-minute reconciliation daemon + local UI at http://127.0.0.1:4777
+# Start the daemon + local UI at http://127.0.0.1:4777
 npm run serve
 
 # Or run a single reconciliation pass from the CLI
@@ -96,6 +97,43 @@ npm run status
 
 # Run the test suite
 npm test
+```
+
+### 3. Run it with Docker
+
+Docker is the way this is meant to stay running. The image is Node 22 plus the GitHub CLI. Compose binds the dashboard to `127.0.0.1:4777` only, mounts your config read-only, and keeps the SQLite database in `./data` on the host.
+
+**Prerequisites:** Docker with Compose, and a GitHub token that can read and write the repos in `watch`. If `gh` is already logged in on the host, `gh auth token` is that token. The token is passed into the container at start time. It is not written into the image.
+
+The config file from step 1 has to exist before Compose starts, because it is mounted into the container:
+
+```bash
+cp config/pr-shepherd.example.json config/pr-shepherd.json
+```
+
+Start it:
+
+```bash
+GH_TOKEN=$(gh auth token) docker compose up -d --build
+```
+
+Open http://127.0.0.1:4777. The header shows the running version and both intervals.
+
+```bash
+docker compose ps          # container should be Up
+docker compose logs -f     # discovery and reconcile passes
+```
+
+After you pull new code, rebuild so the container picks it up. `./data` is kept across rebuilds:
+
+```bash
+GH_TOKEN=$(gh auth token) docker compose up -d --build
+```
+
+Stop it without deleting the database:
+
+```bash
+docker compose down
 ```
 
 ---
@@ -112,7 +150,7 @@ src/
 ├── engine/
 │   ├── reconciler.js       # Discovery + snapshot + per-PR reconciliation
 │   ├── executor.js         # SHA-pinned GitHub mutation executor
-│   └── scheduler.js        # Non-overlapping 5-minute loop
+│   └── scheduler.js        # Hourly discovery loop and 1-minute tracking loop
 ├── github/
 │   ├── gh.js               # Thin `gh api` wrapper (uses your gh auth)
 │   ├── adapter.js          # Batched GraphQL + targeted REST calls
