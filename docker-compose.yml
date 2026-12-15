@@ -1,0 +1,13 @@
+services:
+  pr-shepherd:
+    build: .
+    container_name: pr-shepherd
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4777:4777"
+    environment:
+      HOST: 0.0.0.0
+      GH_TOKEN: ${GH_TOKEN:?Set GH_TOKEN (e.g. GH_TOKEN=$(gh auth token) docker compose up -d --build)}
+    volumes:
+      - ./config/pr-shepherd.json:/app/config/pr-shepherd.json:ro
+      - ./data:/app/data

@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR Shepherd</title>
+<style>
+  :root { --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --info:#0969da; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0; font-weight: 500; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; gap: 8px; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; cursor: pointer; }
+  button:hover { background: var(--soft); }
+  button.primary { border-color: var(--info); color: var(--info); }
+  nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  nav .tab-group { display: flex; gap: 4px; }
+  nav .tab-group button { border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--muted); }
+  nav .tab-group button.on { color: var(--fg); border-bottom-color: var(--fg); font-weight: 500; }
+  .owner-filter { display: flex; gap: 4px; padding-bottom: 6px; }
+  .owner-filter button { font-size: 12px; padding: 3px 10px; border-radius: 999px; color: var(--muted); }
+  .owner-filter button.on { color: var(--fg); border-color: var(--fg); background: var(--soft); font-weight: 500; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .03em; }
+  tr.sel { background: var(--soft); }
+  tr.click { cursor: pointer; }
+  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .ok { color: var(--ok); border-color: var(--ok); }
+  .warn { color: var(--warn); border-color: var(--warn); }
+  .bad { color: var(--bad); border-color: var(--bad); }
+  .info { color: var(--info); border-color: var(--info); }
+  .muted { color: var(--muted); }
+  .sha { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .reason { margin-top: 3px; color: var(--muted); font-size: 13px; }
+  .blocking { margin-top: 3px; font-size: 12px; color: var(--bad); }
+  aside { border-left: 1px solid var(--line); padding: 14px 16px; min-height: 300px; }
+  aside h2 { font-size: 15px; font-weight: 500; margin: 0 0 4px; }
+  ol.events { list-style: none; padding: 0; margin: 12px 0 0; }
+  ol.events li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  ol.events time { color: var(--muted); font-size: 12px; display: block; }
+  .empty { padding: 32px 12px; color: var(--muted); text-align: center; }
+  .err { color: var(--bad); }
+  a { color: var(--info); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  .filters[hidden] { display: none; }
+  .filters input, .filters select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+  .filters input { min-width: 220px; flex: 1; max-width: 340px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>PR Shepherd <span id="version" class="pill muted" hidden></span></h1>
+    <div class="meta" id="status">Connecting...</div>
+  </div>
+  <div class="controls">
+    <button id="poll" class="primary">Poll now</button>
+    <button id="pause">Pause polling</button>
+  </div>
+</header>
+<nav>
+  <div id="tabs" class="tab-group">
+    <button data-tab="active" class="on">Active</button>
+    <button data-tab="waiting">Waiting</button>
+    <button data-tab="stopped">Stopped</button>
+    <button data-tab="done">Done</button>
+    <button data-tab="actions">Actions</button>
+  </div>
+  <div id="owner-filter" class="owner-filter">
+    <button data-owner="all" class="on">All</button>
+    <button data-owner="mine">Vidit's PRs</button>
+    <button data-owner="other">Other PRs</button>
+  </div>
+</nav>
+<main>
+  <section>
+    <div id="action-filters" class="filters" hidden>
+      <input id="filter-pr" type="search" placeholder="Filter by PR (#number, repo, title)...">
+      <select id="filter-action">
+        <option value="">All actions</option>
+        <option value="APPROVE_WORKFLOWS">APPROVE_WORKFLOWS</option>
+        <option value="UPDATE_BRANCH">UPDATE_BRANCH</option>
+        <option value="RERUN_FAILED_CHECKS">RERUN_FAILED_CHECKS</option>
+        <option value="MERGE_PR">MERGE_PR</option>
+        <option value="ENABLE_AUTO_MERGE">ENABLE_AUTO_MERGE</option>
+        <option value="DISABLE_AUTO_MERGE">DISABLE_AUTO_MERGE</option>
+      </select>
+    </div>
+    <table>
+      <thead id="thead"><tr><th>PR</th><th>State</th><th>Checks / Sha</th><th>Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty" hidden></div>
+  </section>
+  <aside id="detail">
+    <h2>Select a PR</h2>
+    <div class="muted">Click a row to see its decision timeline.</div>
+  </aside>
+</main>
+
+<script>
+const H = { 'X-Shepherd': '1', 'content-type': 'application/json' };
+let state = null;
+let tab = 'active';
+let ownerFilter = 'all';
+let selected = null;
+let actionPrFilter = '';
+let actionTypeFilter = '';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rel = (iso) => {
+  if (!iso) return 'never';
+  const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  return `${Math.round(s / 3600)}h ago`;
+};
+const until = (iso) => {
+  if (!iso) return '';
+  const s = Math.round((Date.parse(iso) - Date.now()) / 1000);
+  return s <= 0 ? 'now' : `in ${Math.ceil(s / 60)}m`;
+};
+
+function tone(pr) {
+  if (pr.state === 'MERGED') return 'info';
+  if (pr.state === 'CLOSED') return 'muted';
+  if (pr.state.startsWith('STOPPED_')) return 'bad';
+  if (pr.state === 'MERGING' || pr.state === 'AUTO_MERGE_ARMED' || pr.state === 'READY_TO_ARM') return 'ok';
+  if (pr.state === 'WAITING_HUMAN' || pr.state === 'CHANGES_REQUESTED') return 'warn';
+  return 'info';
+}
+
+function inTab(pr) {
+  if (ownerFilter === 'mine' && !pr.isAuthored) return false;
+  if (ownerFilter === 'other' && pr.isAuthored) return false;
+  if (tab === 'active') return pr.active;
+  if (tab === 'waiting') return !pr.active && !pr.state.startsWith('STOPPED_') && pr.state !== 'MERGED' && pr.state !== 'CLOSED';
+  if (tab === 'stopped') return !pr.active && pr.state.startsWith('STOPPED_');
+  return pr.state === 'MERGED' || pr.state === 'CLOSED';
+}
+
+function render() {
+  if (!state) return;
+  const verEl = document.getElementById('version');
+  if (state.version) {
+    verEl.textContent = `v${state.version}`;
+    verEl.hidden = false;
+  }
+  const paused = state.paused;
+  document.getElementById('pause').textContent = paused ? 'Resume polling' : 'Pause polling';
+  const last = state.lastPoll;
+  const lastTxt = last ? `last pass ${rel(last.started_at)} (${last.trigger}${last.error ? ', error' : ''})` : 'no passes yet';
+  document.getElementById('status').innerHTML =
+    `${paused ? '<span class="pill warn">paused</span> ' : ''}${state.running ? '<span class="pill info">running</span> ' : ''}` +
+    `${esc(state.watch.join(', '))} · discover every ${state.intervalMinutes}m · track every ${state.reconcileIntervalMinutes ?? 1}m · ${esc(lastTxt)} · next ${until(state.nextPollAt)}`;
+
+  const thead = document.getElementById('thead');
+  const rows = document.getElementById('rows');
+  const empty = document.getElementById('empty');
+  const filters = document.getElementById('action-filters');
+  filters.hidden = tab !== 'actions';
+
+  if (tab === 'actions') {
+    thead.innerHTML = '<tr><th>PR</th><th>Action Taken</th><th>Status</th><th>When</th></tr>';
+    const q = actionPrFilter.trim().toLowerCase();
+    const authoredByNode = new Map(state.prs.map((p) => [p.nodeId, p.isAuthored]));
+    const actions = (state.actions ?? []).filter((a) => {
+      const isAuthored = authoredByNode.get(a.nodeId) ?? false;
+      if (ownerFilter === 'mine' && !isAuthored) return false;
+      if (ownerFilter === 'other' && isAuthored) return false;
+      if (actionTypeFilter && a.action !== actionTypeFilter) return false;
+      if (q) {
+        const hay = `${a.repo}#${a.number} ${a.title ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    empty.hidden = actions.length > 0;
+    empty.textContent = q || actionTypeFilter ? 'No actions match the current filter.' : 'No actions taken yet.';
+    rows.innerHTML = actions.map((a) => {
+      const badge = a.eventType === 'ACTION_DONE' ? ['ok', 'done']
+        : a.eventType === 'ACTION_FAILED' ? ['bad', 'failed']
+        : ['warn', 'dry-run'];
+      return `
+        <tr class="click ${selected === a.nodeId ? 'sel' : ''}" data-id="${esc(a.nodeId)}">
+          <td><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.repo)}#${a.number}</a> ${esc(a.title)}</td>
+          <td><span class="pill info">${esc(a.action ?? a.eventType)}</span><div class="reason">${esc(a.message)}</div></td>
+          <td><span class="pill ${badge[0]}">${badge[1]}</span></td>
+          <td class="muted">${esc(rel(a.createdAt))}</td>
+        </tr>`;
+    }).join('');
+    return;
+  }
+
+  thead.innerHTML = '<tr><th>PR</th><th>State</th><th>Checks / Sha</th><th>Actions</th></tr>';
+  const prs = state.prs.filter(inTab);
+  empty.hidden = prs.length > 0;
+  empty.textContent = tab === 'active' ? 'Nothing in working memory. Approve a PR and the next pass picks it up.' : 'Nothing here yet.';
+
+  rows.innerHTML = prs.map((pr) => {
+    const sha = pr.shaMatches
+      ? `<span class="pill ok">approved sha</span>`
+      : `<span class="pill bad">head moved</span>`;
+    const blocking = pr.blocking.length ? `<div class="blocking">${pr.blocking.map(esc).join(' · ')}</div>` : '';
+    const err = pr.lastError ? `<div class="err">${esc(pr.lastError)}</div>` : '';
+    const mine = pr.isAuthored ? ` <span class="pill info">mine</span>` : '';
+    const dry = pr.dryRun ? ` <span class="pill">dry-run</span>` : '';
+    const am = pr.autoMergeOn ? ` <span class="pill ok">auto-merge</span>` : '';
+    const buttons = [
+      pr.canResume ? `<button data-act="resume" data-id="${esc(pr.nodeId)}">Resume</button>` : '',
+      pr.active ? `<button data-act="stop" data-id="${esc(pr.nodeId)}">Stop</button>` : '',
+    ].join(' ');
+    return `
+      <tr class="click ${selected === pr.nodeId ? 'sel' : ''}" data-id="${esc(pr.nodeId)}">
+        <td><a href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.repo)}#${pr.number}</a>${mine} ${esc(pr.title)}</td>
+        <td><span class="pill ${tone(pr)}">${esc(pr.state)}</span>${dry}${am}
+            <div class="reason">${esc(pr.reason)}</div>${blocking}${err}</td>
+        <td>${sha}<div class="sha muted">${esc((pr.approvedSha || '').slice(0, 7))} → ${esc((pr.headSha || '').slice(0, 7))}</div>
+            <div class="muted">${esc(`ci reruns ${pr.ciRerunCount} · updates ${pr.branchUpdateCount}`)}</div></td>
+        <td>${buttons}</td>
+      </tr>`;
+  }).join('');
+}
+
+async function loadEvents(id) {
+  const res = await fetch(`/api/prs/${encodeURIComponent(id)}/events`);
+  const events = await res.json();
+  const pr = state?.prs.find((p) => p.nodeId === id);
+  const aside = document.getElementById('detail');
+  if (!pr) return;
+  aside.innerHTML = `
+    <h2><a href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.repo)}#${pr.number}</a></h2>
+    <div class="muted">${esc(pr.title)}</div>
+    <div style="margin-top:10px"><span class="pill ${tone(pr)}">${esc(pr.state)}</span></div>
+    <div class="reason">${esc(pr.reason)}</div>
+    <ol class="events">${events.map((e) => `
+      <li><time>${esc(new Date(e.created_at).toLocaleString())} · ${esc(e.event_type)}</time>${esc(e.message)}</li>`).join('') || '<li class="muted">No events yet.</li>'}
+    </ol>`;
+}
+
+async function post(path) {
+  const res = await fetch(path, { method: 'POST', headers: H });
+  if (!res.ok) alert((await res.json()).error);
+}
+
+document.getElementById('tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-tab]');
+  if (!btn) return;
+  tab = btn.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b === btn));
+  render();
+});
+
+document.getElementById('owner-filter').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-owner]');
+  if (!btn) return;
+  ownerFilter = btn.dataset.owner;
+  document.querySelectorAll('#owner-filter button').forEach((b) => b.classList.toggle('on', b === btn));
+  render();
+});
+
+document.getElementById('rows').addEventListener('click', async (e) => {
+  const act = e.target.closest('button[data-act]');
+  if (act) {
+    e.stopPropagation();
+    await post(`/api/prs/${encodeURIComponent(act.dataset.id)}/${act.dataset.act}`);
+    return;
+  }
+  const row = e.target.closest('tr[data-id]');
+  if (!row) return;
+  selected = row.dataset.id;
+  render();
+  loadEvents(selected);
+});
+
+document.getElementById('poll').addEventListener('click', () => post('/api/poll'));
+document.getElementById('pause').addEventListener('click', () =>
+  post(state?.paused ? '/api/resume-polling' : '/api/pause'));
+document.getElementById('filter-pr').addEventListener('input', (e) => {
+  actionPrFilter = e.target.value;
+  render();
+});
+document.getElementById('filter-action').addEventListener('change', (e) => {
+  actionTypeFilter = e.target.value;
+  render();
+});
+
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.addEventListener('state', (e) => {
+    state = JSON.parse(e.data);
+    render();
+    if (selected) loadEvents(selected);
+  });
+  es.onerror = () => {
+    document.getElementById('status').textContent = 'Disconnected. Retrying...';
+  };
+}
+
+fetch('/api/state').then((r) => r.json()).then((s) => { state = s; render(); });
+connect();
+setInterval(render, 30_000); // keeps relative times fresh
+</script>
+</body>
+</html>

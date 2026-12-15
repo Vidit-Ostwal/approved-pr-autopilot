@@ -1,0 +1,22 @@
+{
+  "watch": ["your-org/your-repo"],
+  "intervalMinutes": 60,
+  "reconcileIntervalMinutes": 1,
+  "port": 4777,
+  "dbPath": "data/pr-shepherd.sqlite",
+  "defaults": {
+    "dryRun": true,
+    "autoApproveWorkflows": true,
+    "updateBranchMethod": "MERGE",
+    "updateCooldownMinutes": 10,
+    "maxBranchUpdates": 3,
+    "maxCiReruns": 2,
+    "autoMergeMethod": "SQUASH",
+    "ignoreChecksPattern": null
+  },
+  "repos": {
+    "your-org/your-repo": {
+      "dryRun": false
+    }
+  }
+}

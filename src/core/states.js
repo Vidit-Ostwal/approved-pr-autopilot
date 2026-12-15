@@ -1,0 +1,36 @@
+/** Every state a tracked PR can be in. STOPPED_* states are deactivated and need a new approval (or a manual resume). */
+export const State = Object.freeze({
+  TRACKED: 'TRACKED',
+  APPROVING_WORKFLOWS: 'APPROVING_WORKFLOWS',
+  RERUNNING_CI: 'RERUNNING_CI',
+  UPDATING_BRANCH: 'UPDATING_BRANCH',
+  WAITING_CI: 'WAITING_CI',
+  MERGING: 'MERGING',
+  READY_TO_ARM: 'READY_TO_ARM',
+  AUTO_MERGE_ARMED: 'AUTO_MERGE_ARMED',
+  WAITING_HUMAN: 'WAITING_HUMAN',
+  // Parked (not in the 1-min loop) until the PR is approved. Not a STOPPED_* state: no tombstone, discovery re-activates.
+  WAITING_REVIEW: 'WAITING_REVIEW',
+  CHANGES_REQUESTED: 'CHANGES_REQUESTED',
+  STOPPED_APPROVAL_REVOKED: 'STOPPED_APPROVAL_REVOKED',
+  STOPPED_NEW_COMMITS: 'STOPPED_NEW_COMMITS',
+  STOPPED_CONFLICT: 'STOPPED_CONFLICT',
+  STOPPED_CI_FAILED: 'STOPPED_CI_FAILED',
+  STOPPED_FORK_LOCKED: 'STOPPED_FORK_LOCKED',
+  STOPPED_UPDATE_LIMIT: 'STOPPED_UPDATE_LIMIT',
+  STOPPED_MANUAL: 'STOPPED_MANUAL',
+  MERGED: 'MERGED',
+  CLOSED: 'CLOSED',
+});
+
+/** At most one mutating action is produced per PR per tick. */
+export const Action = Object.freeze({
+  APPROVE_WORKFLOWS: 'APPROVE_WORKFLOWS',
+  RERUN_FAILED_CHECKS: 'RERUN_FAILED_CHECKS',
+  UPDATE_BRANCH: 'UPDATE_BRANCH',
+  MERGE_PR: 'MERGE_PR',
+  ENABLE_AUTO_MERGE: 'ENABLE_AUTO_MERGE',
+  DISABLE_AUTO_MERGE: 'DISABLE_AUTO_MERGE',
+});
+
+export const isStopped = (state) => state.startsWith('STOPPED_');

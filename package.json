@@ -1,0 +1,16 @@
+{
+  "name": "pr-shepherd",
+  "version": "0.1.8",
+  "private": true,
+  "type": "module",
+  "description": "Shepherds maintainer-approved PRs to merge: approves outside-contributor workflows, updates branches, re-runs flaky CI, and arms auto-merge. Zero npm dependencies.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "serve": "node src/cli.js serve",
+    "poll": "node src/cli.js poll",
+    "status": "node src/cli.js status",
+    "test": "node --test"
+  }
+}
