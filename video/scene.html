@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PR Shepherd — launch film</title>
+<style>
+  /* ================= REAL DASHBOARD CSS (from src/server/public/index.html), scoped under .app ================= */
+  .app { --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --bg:#ffffff; --soft:#f6f8fa; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --info:#0969da;
+    margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+  .app * { box-sizing: border-box; }
+  .app header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .app h1 { display: flex; align-items: center; gap: 8px; font-size: 18px; margin: 0; font-weight: 500; }
+  .app h1 svg { width: 22px; height: 22px; flex: none; }
+  .app .meta { color: var(--muted); font-size: 13px; }
+  .app .controls { display: flex; gap: 8px; }
+  .app button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; cursor: pointer; color: var(--fg); }
+  .app button:hover, .app button.hov { background: var(--soft); }
+  .app button.primary { border-color: var(--info); color: var(--info); }
+  .app nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  .app nav .tab-group { display: flex; gap: 4px; }
+  .app nav .tab-group button { border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; color: var(--muted); }
+  .app nav .tab-group button.on { color: var(--fg); border-bottom-color: var(--fg); font-weight: 500; }
+  .app .owner-filter { display: flex; gap: 4px; padding-bottom: 6px; }
+  .app .owner-filter button { font-size: 12px; padding: 3px 10px; border-radius: 999px; color: var(--muted); }
+  .app .owner-filter button.on { color: var(--fg); border-color: var(--fg); background: var(--soft); font-weight: 500; }
+  .app main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); }
+  .app table { width: 100%; border-collapse: collapse; }
+  .app th, .app td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .app th { font-size: 12px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .03em; }
+  .app tr.sel { background: var(--soft); }
+  .app tr.click { cursor: pointer; }
+  .app .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .app .ok { color: var(--ok); border-color: var(--ok); }
+  .app .warn { color: var(--warn); border-color: var(--warn); }
+  .app .bad { color: var(--bad); border-color: var(--bad); }
+  .app .info { color: var(--info); border-color: var(--info); }
+  .app .muted { color: var(--muted); }
+  .app .sha { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .app .reason { margin-top: 3px; color: var(--muted); font-size: 13px; }
+  .app .blocking { margin-top: 3px; font-size: 12px; color: var(--bad); }
+  .app aside { border-left: 1px solid var(--line); padding: 14px 16px; min-height: 300px; }
+  .app aside h2 { font-size: 15px; font-weight: 500; margin: 0 0 4px; }
+  .app ol.events { list-style: none; padding: 0; margin: 12px 0 0; }
+  .app ol.events li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .app ol.events time { color: var(--muted); font-size: 12px; display: block; }
+  .app .empty { padding: 32px 12px; color: var(--muted); text-align: center; }
+  .app .err { color: var(--bad); }
+  .app a { color: var(--info); }
+  .app .filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--soft); }
+  .app .filters input, .app .filters select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+  .app .filters input { min-width: 220px; flex: 1; max-width: 340px; }
+
+  /* ================= FILM STAGE ================= */
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #06080c; color: #f4f6f9;
+    font-family: -apple-system, "SF Pro Display", BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  #stage *, #stage *::before, #stage *::after { box-sizing: border-box; }
+  .abs { position: absolute; }
+  .scene { position: absolute; inset: 0; will-change: opacity, transform; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  #bg { position: absolute; inset: 0; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(120px); }
+  #grid { position: absolute; inset: -200px; background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 80px 80px; -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 80%); }
+  #fx { position: absolute; inset: 0; }
+  #vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.32) 100%); }
+  #grain { position: absolute; inset: -40px; pointer-events: none; opacity: .07; mix-blend-mode: overlay; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .h1 { font-weight: 700; letter-spacing: -0.04em; line-height: 1.02; }
+  .grad { background: linear-gradient(100deg, #ffffff 10%, #9be9a8 55%, #58a6ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .center { position: absolute; left: 0; right: 0; text-align: center; }
+  .word { display: inline-block; will-change: transform, opacity; }
+
+  /* dark-stage pills (same component shape as the dashboard .pill, tuned for dark) */
+  .dpill { display: inline-block; font-size: 22px; padding: 4px 16px; border-radius: 999px; border: 1.5px solid; white-space: nowrap; font-weight: 500; }
+  .dpill.ok { color: #3fb950; border-color: #3fb950; } .dpill.warn { color: #d29922; border-color: #d29922; }
+  .dpill.bad { color: #ff6b63; border-color: #ff6b63; } .dpill.info { color: #58a6ff; border-color: #58a6ff; } .dpill.muted { color: #8b949e; border-color: #3a424d; }
+
+  /* scene 1 */
+  #review { position: absolute; left: 510px; top: 360px; width: 900px; padding: 34px 38px; border-radius: 22px; background: linear-gradient(180deg,#121821,#0c1118); border: 1px solid #232c38; box-shadow: 0 40px 120px rgba(0,0,0,.6); }
+  .approve-btn { position: relative; display: inline-flex; align-items: center; gap: 12px; font-size: 30px; font-weight: 600; padding: 16px 34px; border-radius: 14px; background: #2da44e; color: #fff; box-shadow: 0 0 0 1px #3fb950 inset, 0 10px 40px rgba(45,164,78,.35); }
+  .chore { position: absolute; left: 560px; width: 800px; height: 78px; border-radius: 16px; background: #0e131a; border: 1px solid #232c38; display: flex; align-items: center; gap: 22px; padding: 0 28px; font-size: 32px; font-weight: 500; }
+  .box { width: 34px; height: 34px; border-radius: 9px; border: 2.5px solid #4a5563; flex: none; }
+
+  /* scene 2 */
+  .chip { position: absolute; width: 430px; height: 92px; border-radius: 16px; background: #0e131a; border: 1px solid #232c38; display: flex; align-items: center; gap: 16px; padding: 0 22px; font-size: 22px; color: #aeb7c2; overflow: hidden; white-space: nowrap; }
+
+  /* scene 4 window */
+  .win { position: absolute; left: 0; top: 0; width: 1480px; height: 740px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 60px 160px rgba(0,0,0,.7), 0 0 120px rgba(45,164,78,.12); transform-origin: 0 0; }
+  .win .bar { height: 40px; background: #1b2028; display: flex; align-items: center; padding: 0 16px; gap: 8px; }
+  .win .bar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .win .url { margin: 0 auto; transform: translateX(-40px); background: #0f1318; color: #8b949e; font: 13px ui-monospace, Menlo, monospace; padding: 5px 60px; border-radius: 8px; }
+  .win .app { height: 700px; overflow: hidden; position: relative; }
+  #cursor { position: absolute; left: 0; top: 0; width: 30px; height: 30px; z-index: 50; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); pointer-events: none; }
+  .ripple { position: absolute; border-radius: 50%; border: 3px solid #0969da; pointer-events: none; z-index: 49; }
+  #capbar { position: absolute; left: 0; right: 0; bottom: 0; height: 230px; background: linear-gradient(180deg, rgba(6,8,12,0) 0%, #06080c 42%); }
+  #caption { position: absolute; left: 0; right: 0; top: 948px; text-align: center; font-size: 54px; font-weight: 650; letter-spacing: -0.03em; }
+
+  /* scene 5a */
+  .rule { position: absolute; left: 130px; width: 1060px; height: 82px; border-radius: 18px; background: #0d1219; border: 1px solid #222b37; display: flex; align-items: center; gap: 22px; padding: 0 26px; font-size: 29px; font-weight: 500; color: #9aa4b0; }
+  .rule .n { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3a424d; display: grid; place-items: center; font-size: 22px; font-weight: 700; flex: none; }
+  .stat { position: absolute; left: 1290px; width: 500px; height: 150px; border-radius: 22px; background: linear-gradient(180deg,#121821,#0c1118); border: 1px solid #232c38; padding: 26px 34px; }
+  .stat b { display: block; font-size: 62px; letter-spacing: -0.04em; } .stat span { color: #8b949e; font-size: 25px; }
+
+  /* scene 5b */
+  .card-light { position: absolute; left: 260px; top: 640px; width: 1400px; border-radius: 22px; overflow: hidden; box-shadow: 0 50px 140px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.12); transform-origin: 50% 0; }
+
+  /* scene 6 */
+  .feat { position: absolute; width: 520px; height: 300px; border-radius: 26px; padding: 36px 38px; background: linear-gradient(160deg, rgba(255,255,255,.075), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); }
+  .feat .ic { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; background: rgba(45,164,78,.14); border: 1px solid rgba(63,185,80,.35); margin-bottom: 26px; }
+  .feat .ic svg { width: 38px; height: 38px; stroke: #3fb950; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .feat h3 { margin: 0 0 10px; font-size: 38px; letter-spacing: -0.03em; } .feat p { margin: 0; font-size: 25px; line-height: 1.4; color: #9aa4b0; }
+
+  /* scene 7 */
+  #term { position: absolute; left: 330px; top: 300px; width: 1260px; height: 430px; border-radius: 20px; background: #0b0f15; border: 1px solid #28313d; box-shadow: 0 50px 140px rgba(0,0,0,.7); overflow: hidden; }
+  #term .tb { height: 52px; background: #151b23; display: flex; align-items: center; padding: 0 20px; gap: 10px; }
+  #term .tb i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+  #term pre { margin: 0; padding: 34px 40px; font: 31px/1.65 ui-monospace, "SF Mono", Menlo, monospace; color: #d6dde6; white-space: pre-wrap; }
+  .caret { display: inline-block; width: 16px; height: 34px; background: #3fb950; vertical-align: -6px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg">
+    <div class="glow" id="g1" style="width:900px;height:900px;left:-200px;top:-250px;background:rgba(45,164,78,.28)"></div>
+    <div class="glow" id="g2" style="width:900px;height:900px;right:-250px;bottom:-300px;background:rgba(56,139,253,.24)"></div>
+    <div id="grid"></div>
+  </div>
+  <canvas id="fx" width="1920" height="1080"></canvas>
+
+  <!-- ===== S1 ===== -->
+  <div class="scene" id="s1">
+    <div id="s1a" class="center h1" style="top:210px;font-size:84px">You approved the PR.</div>
+    <div id="review">
+      <div style="display:flex;align-items:center;gap:16px;font-size:29px;font-weight:600;line-height:1.25">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#a371f7" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="6" cy="5" r="2.4"/><circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="7" r="2.4" stroke="#3fb950"/><path d="M6 7.5v9M18 9.5c0 6-12 4-12 8"/></svg>
+        <span>fix(rag): decode percent-encoded credentials in MySQL/Postgres loader URIs</span>
+        <span class="mono" style="color:#8b949e;font-weight:400">#10553</span>
+      </div>
+      <div style="height:1px;background:#232c38;margin:26px 0"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="color:#8b949e;font-size:26px">Review changes</span>
+        <div class="approve-btn" id="appr"><svg id="apprck" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M4 12.5l5 5L20 6.5"/></svg><span id="apprt">Approve</span></div>
+      </div>
+    </div>
+    <div id="s1b" class="center h1" style="top:430px;font-size:132px"><span class="grad">Not even close.</span></div>
+    <div id="chores"></div>
+    <div id="s1c" class="center" style="top:900px;font-size:44px;color:#9aa4b0;font-weight:500;letter-spacing:-0.02em">…for every. single. PR.</div>
+  </div>
+
+  <!-- ===== S2 ===== -->
+  <div class="scene" id="s2">
+    <div id="wall"></div>
+    <div class="abs" style="inset:0;background:radial-gradient(ellipse 55% 40% at 50% 50%,rgba(6,8,12,.96) 20%,rgba(6,8,12,0) 100%)"></div>
+    <div id="s2a" class="center h1" style="top:400px;font-size:128px">Approving is the <span style="color:#3fb950">easy</span> part.</div>
+    <div id="s2b" class="center h1" style="top:400px;font-size:128px"><span class="grad">Babysitting is the job.</span></div>
+  </div>
+
+  <!-- ===== S3 reveal ===== -->
+  <div class="scene" id="s3">
+    <svg id="logo" class="abs" style="left:810px;top:170px;width:300px;height:300px;overflow:visible" viewBox="0 0 64 64">
+      <rect id="lr" width="64" height="64" rx="14" fill="#1f2328" stroke="rgba(255,255,255,.25)" stroke-width=".6"/>
+      <g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">
+        <circle class="lp" cx="18" cy="14" r="5" pathLength="1"/><circle class="lp" cx="18" cy="50" r="5" pathLength="1"/>
+        <path class="lp" d="M18 19 V45" pathLength="1"/><path class="lp" d="M46 19 C46 34 18 30 18 40" pathLength="1"/>
+      </g>
+      <circle id="lg" cx="46" cy="14" r="5" fill="none" stroke="#2da44e" stroke-width="4" pathLength="1"/>
+    </svg>
+    <div id="s3ring" class="abs" style="left:1015px;top:200px;width:60px;height:60px;border-radius:50%;border:3px solid #3fb950;opacity:0"></div>
+    <div id="word" class="center h1" style="top:520px;font-size:168px"></div>
+    <div id="tag" class="center" style="top:730px;font-size:58px;font-weight:600;letter-spacing:-0.03em;color:#c9d1d9">Approve it. <span class="grad">We’ll get it merged.</span></div>
+    <div id="badges" class="center" style="top:860px;display:flex;justify-content:center;gap:22px"></div>
+  </div>
+
+  <!-- ===== S4 dashboard ===== -->
+  <div class="scene" id="s4">
+    <div id="dwrap" class="abs" style="left:0;top:0;transform-origin:0 0">
+      <div class="win" id="win">
+        <div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><div class="url">127.0.0.1:4777</div></div>
+        <div class="app" id="app">
+          <header>
+            <div>
+              <h1><svg aria-hidden="true" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f2328"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><circle cx="18" cy="14" r="5"/><circle cx="18" cy="50" r="5"/><path d="M18 19 V45"/><path d="M46 19 C46 34 18 30 18 40"/></g><circle cx="46" cy="14" r="5" fill="none" stroke="#2da44e" stroke-width="4"/></svg>PR Shepherd <span id="version" class="pill muted">v0.1.10</span></h1>
+              <div class="meta" id="status"></div>
+            </div>
+            <div class="controls"><button id="poll" class="primary">Poll now</button><button id="pause">Pause polling</button></div>
+          </header>
+          <nav>
+            <div id="tabs" class="tab-group">
+              <button data-tab="active" class="on">Active</button><button data-tab="waiting">Waiting</button><button data-tab="stopped">Stopped</button><button data-tab="done">Done</button><button data-tab="actions">Actions</button>
+            </div>
+            <div id="owner-filter" class="owner-filter"><button data-owner="all" class="on">All</button><button data-owner="mine">Vidit's PRs</button><button data-owner="other">Other PRs</button></div>
+          </nav>
+          <main>
+            <section>
+              <div id="action-filters" class="filters" hidden>
+                <input id="filter-pr" type="search" placeholder="Filter by PR (#number, repo, title)...">
+                <select id="filter-action"><option>All actions</option></select>
+              </div>
+              <table><thead id="thead"></thead><tbody id="rows"></tbody></table>
+              <div id="empty" class="empty" hidden></div>
+            </section>
+            <aside id="detail"><h2>Select a PR</h2><div class="muted">Click a row to see its decision timeline.</div></aside>
+          </main>
+          <div id="cursor-host"></div>
+        </div>
+      </div>
+    </div>
+    <div id="capbar"></div>
+    <div id="caption"></div>
+  </div>
+
+  <!-- ===== S5a ===== -->
+  <div class="scene" id="s5a">
+    <div class="abs mono" style="left:130px;top:96px;font-size:26px;color:#3fb950">diagnose( snapshot, record, policy )</div>
+    <div class="abs h1" style="left:130px;top:140px;font-size:102px">One tick. <span class="grad">One safe move.</span></div>
+    <div id="rules"></div>
+    <div id="stats"></div>
+    <div id="s5aend" class="abs" style="left:1290px;top:830px;width:520px;font-size:34px;line-height:1.35;font-weight:600;letter-spacing:-0.02em;color:#c9d1d9">Pure decision engine.<br><span style="color:#8b949e;font-weight:500">No I/O. First match wins. Fully tested.</span></div>
+  </div>
+
+  <!-- ===== S5b ===== -->
+  <div class="scene" id="s5b">
+    <div id="s5bt" class="center h1" style="top:90px;font-size:106px">Pinned to the commit <span class="grad">you reviewed.</span></div>
+    <svg id="gitsvg" class="abs" style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+    <div id="gl1" class="abs mono" style="left:360px;top:470px;width:420px;text-align:center;font-size:27px;color:#3fb950">✓ you approved<br><span style="color:#fff;font-size:34px;font-weight:700">0a23980</span></div>
+    <div id="gl2" class="abs mono" style="left:1010px;top:268px;width:560px;text-align:left;font-size:27px;color:#ff6b63">new commit pushed<br><span style="color:#fff;font-size:34px;font-weight:700">b83f4d2</span></div>
+    <div id="s5bcard" class="card-light"><div class="app" id="app2"></div></div>
+    <div id="s5bend" class="center h1" style="top:960px;font-size:74px">Unreviewed code <span style="color:#ff6b63">never merges.</span></div>
+  </div>
+
+  <!-- ===== S6 ===== -->
+  <div class="scene" id="s6">
+    <div id="s6t" class="center h1" style="top:90px;font-size:104px">Built for maintainers <span class="grad">who ship.</span></div>
+    <div id="feats"></div>
+  </div>
+
+  <!-- ===== S7 ===== -->
+  <div class="scene" id="s7">
+    <div id="term"><div class="tb"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><pre id="termtxt"></pre></div>
+    <div id="fin" class="abs" style="inset:0">
+      <svg id="logo2" class="abs" style="left:850px;top:150px;width:220px;height:220px;overflow:visible" viewBox="0 0 64 64">
+        <rect width="64" height="64" rx="14" fill="#1f2328" stroke="rgba(255,255,255,.25)" stroke-width=".6"/>
+        <g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><circle cx="18" cy="14" r="5"/><circle cx="18" cy="50" r="5"/><path d="M18 19 V45"/><path d="M46 19 C46 34 18 30 18 40"/></g>
+        <circle cx="46" cy="14" r="5" fill="none" stroke="#2da44e" stroke-width="4"/>
+      </svg>
+      <div id="fin1" class="center h1" style="top:420px;font-size:150px">PR Shepherd</div>
+      <div id="fin2" class="center h1" style="top:600px;font-size:92px"><span class="grad">Open source.</span></div>
+      <div id="fin3" class="center mono" style="top:760px;font-size:38px;color:#c9d1d9"><span style="display:inline-block;padding:18px 40px;border:1.5px solid #2f3a48;border-radius:18px;background:rgba(255,255,255,.04)">github.com/Vidit-Ostwal/<b style="color:#fff">approved-pr-autopilot</b></span></div>
+      <div id="fin4" class="center" style="top:900px;font-size:40px;color:#8b949e;font-weight:500">★ Star it · Fork it · Stop babysitting PRs.</div>
+    </div>
+  </div>
+
+  <svg id="grain" width="1960" height="1120"><filter id="nf"><feTurbulence id="nt" type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="1"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#nf)"/></svg>
+  <div id="vig"></div>
+  <div id="flash"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const E = {
+  out3: (k) => 1 - Math.pow(1 - k, 3), out5: (k) => 1 - Math.pow(1 - k, 5), expo: (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k)),
+  io3: (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  back: (k) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); },
+  in3: (k) => k * k * k,
+};
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function put(el, o) {
+  const x = o.x || 0, y = o.y || 0, s = o.s ?? 1, r = o.r || 0;
+  el.style.transform = `translate(${x}px,${y}px) scale(${o.sx ?? s},${o.sy ?? s}) rotate(${r}deg)`;
+  if (o.o !== undefined) el.style.opacity = o.o;
+  if (o.b !== undefined) el.style.filter = o.b > 0.05 ? `blur(${o.b}px)` : 'none';
+}
+const beatPulse = (t) => (t >= 9.5 ? Math.exp(-(((t - 9.5) % 0.5)) * 7) : 0);
+const S = T.scenes;
+const abs = (name, local) => S[name][0] + local;
+
+/* ---------- reveal words helper ---------- */
+function words(el, text, t, t0, per = 0.07, dur = 0.5, rise = 40) {
+  if (!el._built || el._text !== text) {
+    el._built = true; el._text = text;
+    el.innerHTML = text.split(' ').map((w) => `<span class="word">${w}</span>`).join(' ');
+  }
+  [...el.children].forEach((c, i) => {
+    const k = E.out5(prog(t, t0 + i * per, t0 + i * per + dur));
+    c.style.opacity = k; c.style.transform = `translateY(${(1 - k) * rise}px)`; c.style.filter = k < 1 ? `blur(${(1 - k) * 12}px)` : 'none';
+  });
+}
+
+/* ================= S1 ================= */
+const CHORES = ['Approve the workflows', 'Wait for CI. Re-run the flaky job.', 'main moved. Rebase. Wait again.', 'Finally, enable auto-merge'];
+$('chores').innerHTML = CHORES.map((c, i) => `<div class="chore" id="ch${i}" style="top:${470 + i * 98}px"><div class="box" id="chb${i}"></div><span>${c}</span></div>`).join('');
+function scene1(t) {
+  const c = T.s1;
+  const cardIn = E.out5(prog(t, 0.1, 0.9));
+  const gone = E.in3(prog(t, 2.2, 2.9));
+  put($('review'), { y: (1 - cardIn) * 90 - gone * 260, s: 0.94 + 0.06 * cardIn - gone * 0.1, o: cardIn * (1 - gone) });
+  words($('s1a'), 'You approved the PR.', t, 0.1);
+  $('s1a').style.opacity = 1 - gone;
+  // button press
+  const press = prog(t, c.cursorClick - 0.08, c.cursorClick) - prog(t, c.cursorClick, c.cursorClick + 0.15);
+  const done = t >= c.cursorClick;
+  $('apprt').textContent = done ? 'Approved' : 'Approve';
+  $('apprck').style.display = done ? 'block' : 'none';
+  $('appr').style.transform = `scale(${1 - press * 0.07})`;
+  $('appr').style.background = done ? '#238636' : '#2da44e';
+  // cursor + ring
+  let cx, cy;
+  const ck = E.io3(prog(t, 0.5, c.cursorClick));
+  const b = $('appr');
+  const bx = 510 + 900 - 38 - 120, by = 360 + 34 + 90 + 60;
+  cx = lerp(1500, bx + 20, ck); cy = lerp(800, by + 6, ck);
+  let cur = $('s1cur');
+  if (!cur) { cur = document.createElement('div'); cur.id = 's1cur'; cur.className = 'abs'; cur.style.cssText = 'left:0;top:0;width:44px;z-index:9'; cur.innerHTML = cursorSVG(44); $('s1').appendChild(cur); }
+  cur.style.transform = `translate(${cx}px,${cy}px)`; cur.style.opacity = (1 - gone) * prog(t, 0.4, 0.7);
+  let ring = $('s1ring');
+  if (!ring) { ring = document.createElement('div'); ring.id = 's1ring'; ring.className = 'abs'; ring.style.cssText = 'border:4px solid #3fb950;border-radius:22px;pointer-events:none'; $('review').appendChild(ring); }
+  const rk = prog(t, c.cursorClick, c.cursorClick + 0.7);
+  ring.style.cssText = `position:absolute;right:38px;top:${34 + 90 - 2}px;width:240px;height:76px;border:4px solid #3fb950;border-radius:16px;opacity:${rk > 0 && rk < 1 ? 1 - rk : 0};transform:scale(${1 + E.out3(rk) * 0.9});pointer-events:none`;
+  // "Not even close."
+  const b1 = prog(t, c.text2, c.text2 + 0.5), b2 = prog(t, 3.0, 3.5);
+  put($('s1b'), { y: -b2 * 250 + (1 - E.out5(b1)) * 60, s: 1 - b2 * 0.42, o: E.out5(b1), b: (1 - b1) * 14 });
+  $('s1b').style.top = '430px';
+  // chores
+  CHORES.forEach((_, i) => {
+    const at = c.chores[i];
+    const k = E.back(prog(t, at, at + 0.4));
+    const el = $('ch' + i);
+    put(el, { x: (1 - k) * 220, y: -b2 * 0, o: clamp(k * 1.5) });
+    $('chb' + i).style.borderColor = '#ff6b63';
+    el.style.borderColor = t > at ? `rgba(255,107,99,${0.5 * (1 - prog(t, at, at + 0.5))})` : '#232c38';
+  });
+  // chores container shift to fit under title
+  $('chores').style.transform = `translateY(${-60 * b2}px)`;
+  const e = E.out3(prog(t, 4.35, 4.8));
+  put($('s1c'), { y: (1 - e) * 30, o: e });
+  $('s1c').style.top = '900px';
+}
+function cursorSVG(sz) {
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.3 1.4 3.6 6.6-2.6 1.4-3.6-6.6L5.4 18z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+
+/* ================= S2 ================= */
+const WALL_T = ['fix: handle empty tool output', 'feat: add retry backoff', 'docs: clarify config', 'fix(rag): decode URIs', 'refactor: split adapter', 'chore: bump deps', 'fix: flaky timeout', 'feat(memory): add TTL', 'test: add coverage', 'fix(llm): stream cutoff'];
+const WALL_P = [['bad', 'BEHIND'], ['warn', 'CI FAILED'], ['info', 'NEEDS APPROVAL'], ['warn', 'RE-RUN'], ['bad', 'CONFLICT?'], ['info', 'WAITING CI']];
+let wallHTML = '';
+for (let c = 0; c < 5; c++) for (let r = 0; r < 12; r++) {
+  const n = c * 12 + r; const p = WALL_P[Math.floor(rnd(n + 3) * WALL_P.length)];
+  wallHTML += `<div class="chip" data-c="${c}" data-r="${r}"><span class="mono" style="color:#6e7681">#${10400 + Math.floor(rnd(n) * 400)}</span><span style="flex:1;overflow:hidden">${WALL_T[Math.floor(rnd(n + 9) * WALL_T.length)]}</span><span class="dpill ${p[0]}" style="font-size:16px;padding:2px 12px">${p[1]}</span></div>`;
+}
+$('wall').innerHTML = wallHTML;
+const wallChips = [...document.querySelectorAll('.chip')];
+function scene2(t) {
+  const l = t - S.s2[0];
+  const zoom = 1 + E.in3(prog(t, 8.3, 9.5)) * 1.2;
+  wallChips.forEach((el) => {
+    const c = +el.dataset.c, r = +el.dataset.r;
+    const dir = c % 2 ? 1 : -1;
+    const speed = 70 + c * 22;
+    const x = 20 + c * 380 - 60;
+    let y = r * 128 - 400 + dir * -speed * l;
+    y = ((y % 1536) + 1536) % 1536 - 280;
+    const k = E.out3(prog(l, r * 0.02 + c * 0.04, 0.6 + c * 0.04));
+    el.style.transform = `translate(${x}px,${y}px)`;
+    el.style.opacity = k * (0.55 + 0.45 * rnd(c * 12 + r));
+  });
+  $('wall').style.transform = `scale(${zoom})`; $('wall').style.transformOrigin = '50% 50%';
+  $('wall').style.filter = `blur(${E.in3(prog(t, 8.2, 9.4)) * 14}px)`;
+  const a = prog(t, 5.3, 5.4);
+  words($('s2a'), 'Approving is the easy part.', t, 5.3, 0.1, 0.5);
+  const hide = E.in3(prog(t, 6.9, 7.25));
+  $('s2a').style.opacity = 1 - hide; $('s2a').style.transform = `translateY(${-hide * 40}px) scale(${1 + hide * 0.05})`; $('s2a').style.filter = `blur(${hide * 16}px)`;
+  words($('s2b'), 'Babysitting is the job.', t, 7.2, 0.12, 0.55);
+  const out = E.in3(prog(t, 8.7, 9.45));
+  $('s2b').style.opacity = (1 - out) * (t > 7.1 ? 1 : 0); $('s2b').style.transform = `scale(${1 + out * 0.25})`;
+  $('s2').dataset.x = a;
+}
+
+/* ================= S3 ================= */
+(function () {
+  $('badges').innerHTML = ['OPEN SOURCE', 'ZERO DEPENDENCIES', 'RUNS LOCALLY'].map((b, i) => `<span class="dpill ${i === 0 ? 'ok' : 'muted'}" id="bd${i}" style="font-size:25px;padding:10px 28px;letter-spacing:.08em">${b}</span>`).join('');
+})();
+function scene3(t) {
+  const l = t - S.s3[0];
+  const rk = E.back(prog(l, 0.05, 0.6));
+  put($('logo'), { s: rk, y: (1 - rk) * 30, o: clamp(rk * 2) });
+  const dr = E.out3(prog(l, 0.35, 1.2));
+  document.querySelectorAll('#s3 .lp').forEach((p, i) => { const k = E.out3(prog(l, 0.35 + i * 0.1, 1.1 + i * 0.1)); p.style.strokeDasharray = k >= 0.999 ? 'none' : '1 2'; p.style.strokeDashoffset = 1 - k; });
+  const g = E.out3(prog(l, 0.95, 1.4)); const lg = $('lg'); lg.style.strokeDasharray = g >= 0.999 ? 'none' : '1 2'; lg.style.strokeDashoffset = 1 - g;
+  const ringK = prog(l, 0.9, 1.7);
+  $('s3ring').style.opacity = ringK > 0 && ringK < 1 ? 1 - ringK : 0; $('s3ring').style.transform = `scale(${1 + E.out3(ringK) * 5})`;
+  $('s3ring').style.left = '1030px'; $('s3ring').style.top = '201px'; $('s3ring').style.marginLeft = '-30px'; $('s3ring').style.marginTop = '-30px';
+  // impact shake on beat 0
+  const sh = Math.exp(-l * 9) * 14;
+  $('s3').style.transform = `translate(${Math.sin(l * 90) * sh}px,${Math.cos(l * 77) * sh}px)`;
+  // wordmark: per-letter
+  const word = $('word');
+  if (!word._built) { word._built = 1; word.innerHTML = 'PR Shepherd'.split('').map((ch) => `<span class="word" style="white-space:pre">${ch}</span>`).join(''); }
+  [...word.children].forEach((c, i) => { const k = E.out5(prog(l, 0.7 + i * 0.045, 1.25 + i * 0.045)); c.style.opacity = k; c.style.transform = `translateY(${(1 - k) * 70}px) scale(${0.9 + k * 0.1})`; c.style.filter = `blur(${(1 - k) * 14}px)`; });
+  const tk = E.out5(prog(l, 2.0, 2.7)); put($('tag'), { y: (1 - tk) * 40, o: tk, b: (1 - tk) * 12 });
+  [0, 1, 2].forEach((i) => { const k = E.back(prog(l, 3.0 + i * 0.12, 3.5 + i * 0.12)); put($('bd' + i), { s: k, o: clamp(k * 2) }); $('bd' + i).style.transformOrigin = '50% 50%'; });
+  const out = E.in3(prog(l, 4.55, 5.0));
+  $('s3').style.opacity = 1 - out;
+  $('s3').style.transform += ` scale(${1 + out * 0.6})`;
+}
+
+/* ================= S4: real dashboard ================= */
+const D = T.d;
+const rel = (s) => (s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`);
+function tone(st) {
+  if (st === 'MERGED') return 'info'; if (st === 'CLOSED') return 'muted'; if (st.startsWith('STOPPED_')) return 'bad';
+  if (st === 'MERGING' || st === 'AUTO_MERGE_ARMED' || st === 'READY_TO_ARM') return 'ok';
+  if (st === 'WAITING_HUMAN' || st === 'CHANGES_REQUESTED') return 'warn'; return 'info';
+}
+function prView(pr, L) {
+  if (L < pr.appear) return null;
+  let st = pr.stages[0], idx = 0, head = pr.sha, approved = pr.sha;
+  pr.stages.forEach((s, i) => { if (L >= s.at) { st = s; idx = i; } });
+  for (const s of pr.stages) { if (s.at > L) break; if (s.head) head = s.head; if (s.repin) approved = s.head; }
+  return { pr, st, idx, head, approved, since: L - st.at, moved: !!st.headMoved && !st.repin };
+}
+function rowHTML(v, L, selId, tabNow, tabStart) {
+  const { pr, st, head, approved } = v;
+  const sha = st.headMoved ? `<span class="pill bad">head moved</span>` : `<span class="pill ok">approved sha</span>`;
+  const blocking = st.blocking.length ? `<div class="blocking">${st.blocking.map(esc).join(' · ')}</div>` : '';
+  const am = st.autoMerge ? ` <span class="pill ok">auto-merge</span>` : '';
+  const isActive = !(st.stopped || st.done);
+  const canResume = !!st.stopped;
+  const buttons = [canResume ? `<button data-act="resume">Resume</button>` : '', isActive ? `<button data-act="stop">Stop</button>` : ''].join(' ');
+  const pop = 1 + 0.22 * Math.pow(1 - clamp(v.since / 0.45), 2) * (v.idx > 0 || v.since < 0.45 ? 1 : 0);
+  const flashK = clamp(1 - v.since / 1.0);
+  const fc = tone(st.state) === 'bad' ? '207,34,46' : tone(st.state) === 'ok' ? '26,127,55' : '9,105,218';
+  const ent = E.out5(prog(L, Math.max(pr.appear, tabStart), Math.max(pr.appear, tabStart) + 0.55));
+  const exitK = st.done ? 1 - prog(v.since, 0.5, 1.0) : 1;
+  const shaPop = 1 + 0.12 * Math.pow(1 - clamp(v.since / 0.4), 2);
+  return `<tr class="click ${selId === pr.id ? 'sel' : ''}" data-id="${pr.id}" style="opacity:${ent * exitK};transform:translateY(${(1 - ent) * 26}px);background:${selId === pr.id ? '#f6f8fa' : `rgba(${fc},${0.12 * flashK})`}">
+    <td><a href="#">${esc(pr.repo)}#${pr.number}</a>${pr.mine ? ' <span class="pill info">mine</span>' : ''} ${esc(pr.title)}</td>
+    <td><span class="pill ${tone(st.state)}" style="transform:scale(${pop});transform-origin:0 50%">${esc(st.state)}</span>${am}
+      <div class="reason">${esc(st.reason)}</div>${blocking}</td>
+    <td>${sha}<div class="sha muted">${esc(approved)} → ${esc(head)}</div>
+      <div class="muted">${esc(`ci reruns ${st.ci} · updates ${st.upd}`)}</div></td>
+    <td>${buttons}</td></tr>`;
+}
+function offsetIn(el, stopAt) { let x = 0, y = 0, n = el; while (n && n !== stopAt) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; }
+let lastRows = '', lastAside = '', lastHead = '', lastStatus = '';
+function scene4(t) {
+  const L = t - S.s4[0];
+  const app = $('app');
+  const tab = L < D.stoppedTabClick ? 'active' : L < D.actionsTabClick ? 'stopped' : 'actions';
+  const tabStart = tab === 'active' ? 0 : tab === 'stopped' ? D.stoppedTabClick : D.actionsTabClick;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  $('action-filters').hidden = tab !== 'actions';
+  // status
+  const polled = L >= D.pollClick, running = L >= D.pollClick && L < D.pollClick + 1.7;
+  const secs = polled ? Math.round(L - D.pollClick - 1.7 + 4) : Math.round(54 + L);
+  const status = `${running ? '<span class="pill info">running</span> ' : ''}crewAIInc/crewAI, crewAIInc/crewai-community-tools · discover every 60m · track every 1m · last pass ${polled && !running ? rel(Math.max(1, secs)) + ' (manual)' : rel(Math.max(1, secs)) + ' (schedule)'} · next in 1m`;
+  if (status !== lastStatus) { $('status').innerHTML = status; lastStatus = status; }
+  // views
+  const views = D.prs.map((p) => prView(p, L)).filter(Boolean);
+  const selId = L >= D.openRowClick ? 'B' : null;
+  let html = '', headHTML;
+  if (tab === 'actions') {
+    headHTML = '<tr><th>PR</th><th>Action Taken</th><th>Status</th><th>When</th></tr>';
+    html = D.actions.filter((a) => L >= a.at - 0.0).map((a, i) => {
+      const k = E.out5(prog(L, a.at, a.at + 0.5));
+      return `<tr class="click" style="opacity:${k};transform:translateX(${(1 - k) * 40}px)"><td><a href="#">${esc(a.repo)}#${a.number}</a> ${esc(a.title)}</td>
+        <td><span class="pill info">${esc(a.action)}</span><div class="reason">${esc(a.msg)}</div></td><td><span class="pill ok">done</span></td><td class="muted">${i + 1}m ago</td></tr>`;
+    }).join('');
+    $('empty').hidden = true;
+  } else {
+    headHTML = '<tr><th>PR</th><th>State</th><th>Checks / Sha</th><th>Actions</th></tr>';
+    const show = views.filter((v) => {
+      const st = v.st;
+      if (tab === 'active') return !st.stopped && (!st.done || v.since < 1.0);
+      if (tab === 'stopped') return !!st.stopped;
+      return false;
+    });
+    html = show.map((v) => rowHTML(v, L, selId, tab, tabStart)).join('');
+    const emptyNow = show.length === 0;
+    $('empty').hidden = !emptyNow;
+    $('empty').textContent = tab === 'active' ? 'Nothing in working memory. Approve a PR and the next pass picks it up.' : 'Nothing here yet.';
+  }
+  if (headHTML !== lastHead) { $('thead').innerHTML = headHTML; lastHead = headHTML; }
+  $('rows').innerHTML = html;
+  // aside
+  let aside;
+  if (selId) {
+    const v = prView(D.prs[1], L);
+    const evs = D.events.filter((e) => L >= e.at);
+    aside = `<h2><a href="#">crewAIInc/crewAI#10552</a></h2><div class="muted">${esc(D.prs[1].title)}</div>
+      <div style="margin-top:10px"><span class="pill ${tone(v.st.state)}">${esc(v.st.state)}</span></div><div class="reason">${esc(v.st.reason)}</div>
+      <ol class="events">${evs.slice().reverse().map((e) => { const k = E.out5(prog(L, e.at, e.at + 0.45)); return `<li style="opacity:${k};transform:translateX(${(1 - k) * 24}px)"><time>${new Date(2026, 11, 15, 13, 41, Math.round(e.at * 6)).toLocaleString('en-US')} · ${esc(e.type)}</time>${esc(e.msg)}</li>`; }).join('')}</ol>`;
+  } else aside = '<h2>Select a PR</h2><div class="muted">Click a row to see its decision timeline.</div>';
+  if (aside !== lastAside || selId) { $('detail').innerHTML = aside; lastAside = aside; }
+
+  // button feedback
+  const clicks = [D.pollClick, D.openRowClick, D.stoppedTabClick, D.actionsTabClick];
+  const pk = Math.max(0, 1 - Math.abs(L - D.pollClick - 0.05) / 0.25);
+  $('poll').style.transform = `scale(${1 - 0.06 * pk})`; $('poll').classList.toggle('hov', L > D.pollClick - 0.4 && L < D.pollClick + 0.4);
+
+  // ---- cursor
+  const tgt = (sel, dx = 0, dy = 0) => { const el = app.querySelector(sel); if (!el) return null; const o = offsetIn(el, app); return { x: o.x + o.w / 2 + dx, y: o.y + o.h / 2 + dy }; };
+  const rowB = (() => { const el = app.querySelector('tr[data-id="B"]'); if (!el) return { x: 520, y: 330 }; const o = offsetIn(el, app); return { x: o.x + 300, y: o.y + o.h / 2 - 10 }; })();
+  const way = [
+    { t: 0.2, x: 1250, y: 80 },
+    { t: D.pollClick, ...(tgt('#poll') || { x: 1300, y: 40 }) },
+    { t: 3.3, x: 700, y: 400 },
+    { t: D.openRowClick, ...rowB },
+    { t: 7.0, x: 1150, y: 520 },
+    { t: D.stoppedTabClick, ...(tgt('button[data-tab="stopped"]') || { x: 250, y: 120 }) },
+    { t: 10.2, x: 520, y: 330 },
+    { t: D.actionsTabClick, ...(tgt('button[data-tab="actions"]') || { x: 400, y: 120 }) },
+    { t: 13.2, x: 900, y: 420 },
+    { t: 14.5, x: 1000, y: 460 },
+  ];
+  let cp = way[0];
+  for (let i = 0; i < way.length - 1; i++) { if (L >= way[i].t && L <= way[i + 1].t) { const k = E.io3(prog(L, way[i].t, way[i + 1].t)); cp = { x: lerp(way[i].x, way[i + 1].x, k), y: lerp(way[i].y, way[i + 1].y, k) }; break; } if (L > way[i + 1].t) cp = way[i + 1]; }
+  let cur = $('cursor'); const host = $('cursor-host');
+  if (!cur) { host.innerHTML = `<div id="cursor">${cursorSVG(30)}</div>` + [0, 1, 2, 3].map((i) => `<div class="ripple" id="rp${i}"></div>`).join(''); cur = $('cursor'); }
+  const cs = 1 - 0.14 * Math.max(...clicks.map((c) => Math.max(0, 1 - Math.abs(L - c) / 0.12)));
+  cur.style.transform = `translate(${cp.x}px,${cp.y}px) scale(${cs})`; cur.style.opacity = prog(L, 0.1, 0.5);
+  clicks.forEach((c, i) => {
+    const el = $('rp' + i); const k = prog(L, c, c + 0.55);
+    const p = i === 0 ? way[1] : i === 1 ? way[3] : i === 2 ? way[5] : way[7];
+    el.style.cssText = `left:${p.x - 8}px;top:${p.y - 8}px;width:16px;height:16px;opacity:${k > 0 && k < 1 ? (1 - k) * .9 : 0};transform:scale(${1 + E.out3(k) * 3.5})`;
+  });
+
+  // ---- merged burst (A)
+  const A = D.prs[0].stages[4].at;
+  let burst = $('mergeburst'); if (!burst) { host.insertAdjacentHTML('beforeend', '<div id="mergeburst" style="position:absolute;left:0;top:0;z-index:48;pointer-events:none"></div>'); burst = $('mergeburst'); }
+  const bk = prog(L, A, A + 1.1);
+  burst.style.cssText = `position:absolute;left:40px;top:${230}px;z-index:48;pointer-events:none;opacity:${bk > 0 && bk < 1 ? 1 - bk * 0.9 : 0};transform:translateY(${-E.out3(bk) * 22}px)`;
+  burst.innerHTML = `<span style="display:inline-flex;gap:10px;align-items:center;background:#1a7f37;color:#fff;padding:10px 20px;border-radius:999px;font:600 18px -apple-system,sans-serif;box-shadow:0 12px 40px rgba(26,127,55,.45)">✓ #10553 merged</span>`;
+
+  // ---- camera
+  const base = 1.08;
+  const cam = [
+    { t: 0.0, s: 0.88, x: 740, y: 350, rx: 10 },
+    { t: 1.4, s: 1.0, x: 740, y: 350, rx: 0 },
+    { t: 2.6, s: 1.2, x: 740, y: 340, rx: 0 },
+    { t: 4.2, s: 1.2, x: 745, y: 345, rx: 0 },
+    { t: 5.4, s: 1.3, x: 790, y: 320, rx: 0 },
+    { t: 7.6, s: 1.2, x: 745, y: 340, rx: 0 },
+    { t: 8.9, s: 1.0, x: 740, y: 350, rx: 0 },
+    { t: 9.8, s: 1.22, x: 740, y: 330, rx: 0 },
+    { t: 11.2, s: 1.0, x: 740, y: 350, rx: 0 },
+    { t: 12.2, s: 1.2, x: 745, y: 340, rx: 0 },
+    { t: 14.5, s: 1.28, x: 745, y: 340, rx: 0 },
+  ];
+  let c0 = cam[0], c1 = cam[1], kk = 0;
+  for (let i = 0; i < cam.length - 1; i++) { if (L >= cam[i].t) { c0 = cam[i]; c1 = cam[i + 1]; kk = E.io3(prog(L, c0.t, c1.t)); } }
+  const sc = lerp(c0.s, c1.s, kk) * base, fx = lerp(c0.x, c1.x, kk), fy = lerp(c0.y, c1.y, kk), rx = lerp(c0.rx, c1.rx, kk);
+  const wrap = $('dwrap');
+  wrap.style.transform = `perspective(2400px) rotateX(${rx}deg) translate(${960 - fx * sc}px,${450 - (fy + 40) * sc}px) scale(${sc})`;
+  const ent = E.out5(prog(L, 0, 1.1));
+  wrap.style.opacity = ent;
+  // ---- caption
+  const caps = [[0.3, 'It finds every PR you approved.'], [2.9, 'Approves outside-contributor workflows.'], [4.4, 'Rebases when main moves ahead.'], [6.0, 'Re-runs flaky CI. Arms auto-merge.'], [8.0, 'Merged. You didn’t lift a finger.'], [9.4, 'New commits after approval? Stopped cold.'], [11.6, 'Every move, on the record.']];
+  let ci = 0; caps.forEach((c, i) => { if (L >= c[0]) ci = i; });
+  const ct = caps[ci][0], cap = $('caption');
+  if (cap._i !== ci) { cap._i = ci; cap.innerHTML = caps[ci][1].split(' ').map((w) => `<span class="word">${esc(w)}</span>`).join(' '); }
+  const outk = ci < caps.length - 1 ? 0 : E.in3(prog(L, 13.8, 14.4));
+  [...cap.children].forEach((c, i) => { const k = E.out5(prog(L, ct + i * 0.06, ct + i * 0.06 + 0.45)); c.style.opacity = k * (1 - outk); c.style.transform = `translateY(${(1 - k) * 34}px)`; c.style.filter = `blur(${(1 - k) * 10}px)`; });
+}
+
+/* ================= S5a ================= */
+const RULES = [
+  ['Merged or closed', 'evict', 'MERGED', 'info'],
+  ['Approval revoked / new commits', 'stop', 'STOPPED_NEW_COMMITS', 'bad'],
+  ['Merge conflict', 'stop', 'STOPPED_CONFLICT', 'bad'],
+  ['Branch behind base', 'rebase or merge', 'UPDATING_BRANCH', 'info'],
+  ['Workflows awaiting approval', 'approve', 'APPROVING_WORKFLOWS', 'info'],
+  ['CI failed', 're-run, max 2', 'RERUNNING_CI', 'warn'],
+  ['Checks green, up to date', 'arm auto-merge', 'AUTO_MERGE_ARMED', 'ok'],
+];
+$('rules').innerHTML = RULES.map((r, i) => `<div class="rule" id="ru${i}" style="top:${300 + i * 98}px"><div class="n">${i + 1}</div><span style="flex:1">${r[0]}</span><span class="dpill ${r[3]}" style="font-size:19px;opacity:.0" id="rp_${i}">${r[2]}</span></div>`).join('');
+$('stats').innerHTML = [['Discover', 'every 60 min', 'finds newly approved PRs', 330], ['Track', 'every 1 min', 'diagnoses each active PR', 510], ['Act', '1 action', 'per PR, per tick, SHA-pinned', 690]].map((s, i) => `<div class="stat" id="st${i}" style="top:${s[3]}px"><b class="grad">${s[1]}</b><span><span style="color:#3fb950;font-weight:600">${s[0]}</span> · ${s[2]}</span></div>`).join('');
+function scene5a(t) {
+  const l = t - S.s5a[0];
+  RULES.forEach((r, i) => {
+    const at = T.s5a.rules[i];
+    const k = E.out5(prog(t, 29.25 + i * 0.07, 29.85 + i * 0.07));
+    const act = prog(t, at - 0.05, at + 0.1) * (1 - prog(t, at + 0.35, at + 0.5));
+    const passed = t > at + 0.4;
+    const el = $('ru' + i);
+    put(el, { x: (1 - k) * -120, o: k });
+    const hot = i === 6 ? prog(t, at - 0.05, at + 0.1) : act; // last rule stays lit
+    el.style.borderColor = hot > 0.01 ? `rgba(63,185,80,${0.2 + 0.8 * hot})` : '#222b37';
+    el.style.background = hot > 0.01 ? `linear-gradient(90deg, rgba(63,185,80,${0.16 * hot}), #0d1219 70%)` : '#0d1219';
+    el.style.color = hot > 0.01 ? '#fff' : passed ? '#6e7681' : '#9aa4b0';
+    el.style.boxShadow = hot > 0.01 ? `0 0 ${50 * hot}px rgba(63,185,80,${0.28 * hot})` : 'none';
+    const n = el.querySelector('.n'); n.style.borderColor = hot > 0.01 ? '#3fb950' : passed ? '#2a323d' : '#3a424d'; n.style.color = hot > 0.01 ? '#3fb950' : 'inherit';
+    $('rp_' + i).style.opacity = i === 6 ? prog(t, at, at + 0.2) : act;
+    $('rp_' + i).style.transform = `scale(${1 + 0.15 * (1 - E.out3(prog(t, at, at + 0.3)))})`;
+  });
+  [0, 1, 2].forEach((i) => { const k = E.out5(prog(t, 29.5 + i * 0.18, 30.1 + i * 0.18)); put($('st' + i), { x: (1 - k) * 160, o: k }); });
+  const e = E.out5(prog(t, 33.4, 34.0)); put($('s5aend'), { y: (1 - e) * 30, o: e });
+  const h=document.querySelector('#s5a .h1'); const hk=E.out5(prog(t,29.05,29.7)); put(h,{y:(1-hk)*40,o:hk,b:(1-hk)*12});
+}
+
+/* ================= S5b ================= */
+function scene5b(t) {
+  const P = T.s5b;
+  words($('s5bt'), 'Pinned to the commit you reviewed.', t, 35.1, 0.07, 0.5);
+  [...$('s5bt').children].forEach((c, i) => { if (i >= 4) c.style.cssText += ';background:linear-gradient(100deg,#ffffff 10%,#9be9a8 55%,#58a6ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent'; });
+  // git graph
+  const y = 560, xs = [180, 560, 1030, 1480, 1760];
+  const drawMain = E.io3(prog(t, 35.3, 36.2));
+  const branchK = E.out3(prog(t, P.push, P.push + 0.5));
+  const flip = prog(t, P.flip, P.flip + 0.3);
+  const barrier = E.out5(prog(t, P.stop, P.stop + 0.35));
+  let svg = '';
+  const gl = (x1, y1, x2, y2, c, w, k, op = 1) => `<line x1="${x1}" y1="${y1}" x2="${lerp(x1, x2, k)}" y2="${lerp(y1, y2, k)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+  svg += gl(xs[0], y, xs[2], y, '#3a4452', 8, clamp(drawMain * 1.6));
+  svg += gl(xs[2], y, xs[4], y, '#3fb950', 8, E.io3(prog(t, 36.0, 37.0)), 1 - barrier * 0.55);
+  // branch curve to red commit
+  if (branchK > 0) svg += `<path d="M1030 560 C1120 560 1150 340 1250 340" fill="none" stroke="#ff6b63" stroke-width="8" stroke-linecap="round" stroke-dasharray="1" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:${1 - branchK}"/>`;
+  const node = (x, yy, r, c, k, glow) => `<g transform="translate(${x},${yy}) scale(${k})"><circle r="${r + 16}" fill="${c}" opacity="${glow * 0.18}"/><circle r="${r}" fill="#0b0f15" stroke="${c}" stroke-width="7"/></g>`;
+  svg += node(xs[0], y, 20, '#6e7681', E.back(prog(t, 35.3, 35.7)), 0);
+  svg += node(xs[1], y, 20, '#6e7681', E.back(prog(t, 35.6, 36.0)), 0);
+  const appK = E.back(prog(t, P.approve - 0.2, P.approve + 0.3));
+  svg += node(xs[2], y, 34, '#3fb950', appK, 1 + 0.5 * Math.sin(t * 5));
+  if (appK > 0.05) svg += `<g transform="translate(${xs[2]},${y}) scale(${appK})"><path d="M-14 1l9 9 18-19" fill="none" stroke="#3fb950" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const ringK = prog(t, P.approve, P.approve + 0.9);
+  if (ringK > 0 && ringK < 1) svg += `<circle cx="${xs[2]}" cy="${y}" r="${34 + E.out3(ringK) * 120}" fill="none" stroke="#3fb950" stroke-width="4" opacity="${1 - ringK}"/>`;
+  svg += node(1250, 340, 30, '#ff6b63', E.back(prog(t, P.push + 0.35, P.push + 0.8)), 1);
+  const rk2 = prog(t, P.push + 0.4, P.push + 1.2);
+  if (rk2 > 0 && rk2 < 1) svg += `<circle cx="1250" cy="340" r="${30 + E.out3(rk2) * 120}" fill="none" stroke="#ff6b63" stroke-width="4" opacity="${1 - rk2}"/>`;
+  // barrier X at the end of the green line
+  if (barrier > 0) svg += `<g transform="translate(1480,${y}) scale(${barrier})"><circle r="44" fill="#1a0c0c" stroke="#ff6b63" stroke-width="6"/><path d="M-16 -16l32 32M16 -16l-32 32" stroke="#ff6b63" stroke-width="7" stroke-linecap="round"/></g>`;
+  $('gitsvg').innerHTML = svg;
+  put($('gl1'), { y: (1 - E.out5(prog(t, P.approve, P.approve + 0.5))) * 20, o: E.out5(prog(t, P.approve, P.approve + 0.5)) });
+  $('gl1').style.left = '820px'; $('gl1').style.top = '610px';
+  const g2 = E.out5(prog(t, P.push + 0.6, P.push + 1.1)); put($('gl2'), { y: (1 - g2) * 20, o: g2 });
+  $('gl2').style.left = '1310px'; $('gl2').style.top = '265px';
+  // light card with the REAL row components, flipping
+  const card = $('app2'); card.style.width = '933px'; card.style.zoom = '1.5';
+  const moved = t >= P.flip;
+  const pop = 1 + 0.2 * Math.pow(1 - clamp((t - P.flip) / 0.4), 2) * (moved ? 1 : 0);
+  const stopped = t >= P.stop;
+  const stPill = stopped ? `<span class="pill bad" style="transform:scale(${1 + 0.2 * Math.pow(1 - clamp((t - P.stop) / 0.4), 2)});transform-origin:0 50%">STOPPED_NEW_COMMITS</span>` : `<span class="pill info">WAITING_CI</span>`;
+  const am = stopped ? '' : ` <span class="pill ok">auto-merge</span>`;
+  const reason = stopped ? 'Head moved after your approval (approved 0a23980, now b83f4d2) and review is not approved. Review the new commits and approve again.' : '21 check(s) still running.';
+  card.innerHTML = `<table style="table-layout:fixed"><colgroup><col style="width:36%"><col style="width:40%"><col style="width:24%"></colgroup><tbody><tr>
+    <td style="padding:14px 16px"><a href="#">crewAIInc/crewAI#10548</a> refactor(llm): unify provider retry handling across adapters</td>
+    <td style="padding:14px 8px">${stPill}${am}<div class="reason">${esc(reason)}</div></td>
+    <td style="padding:14px 8px">${moved ? `<span class="pill bad" style="display:inline-block;transform:scale(${pop});transform-origin:0 50%">head moved</span>` : '<span class="pill ok">approved sha</span>'}
+      <div class="sha muted">0a23980 → ${moved ? 'b83f4d2' : '0a23980'}</div></td></tr></tbody></table>`;
+  const ck = E.out5(prog(t, 36.0, 36.7));
+  const el = $('s5bcard'); el.style.left = '260px'; el.style.top = '730px'; el.style.width = '1400px';
+  put(el, { y: (1 - ck) * 120, o: ck });
+  el.style.boxShadow = moved && !stopped ? '0 50px 140px rgba(0,0,0,.65), 0 0 0 3px #ff6b63' : stopped ? '0 50px 140px rgba(0,0,0,.65), 0 0 0 3px #ff6b63, 0 0 80px rgba(255,107,99,.3)' : '0 50px 140px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.12)';
+  const e = E.out5(prog(t, 38.6, 39.2)); put($('s5bend'), { y: (1 - e) * 30, o: e });
+  $('s5bend').style.top = '110px'; $('s5bend').style.display = 'none';
+  // hammer line replaces title
+  const tt = $('s5bt'); const swap = E.io3(prog(t, 38.7, 39.1));
+  tt.style.opacity = 1 - swap; tt.style.transform = `translateY(${-swap * 30}px)`;
+  const fe = $('s5bend'); fe.style.display = 'block'; fe.style.top = '90px'; fe.style.fontSize = '112px';
+  put(fe, { y: (1 - swap) * 30, o: swap, b: (1 - swap) * 10 });
+  const end = E.in3(prog(t, 40.1, 40.5)); $('s5b').style.opacity = 1 - end;
+}
+
+/* ================= S6 ================= */
+const FEATS = [
+  ['M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9', 'Zero dependencies', 'Node 22+ and the gh CLI. No npm install.'],
+  ['M12 2a5 5 0 015 5v2h1a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2v-9a2 2 0 012-2h1V7a5 5 0 015-5zM12 14v4', 'Your gh login', 'Runs as you, with the auth you already have.'],
+  ['M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6', 'Local-first', 'SQLite memory. Dashboard on 127.0.0.1 only.'],
+  ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', 'Dry-run mode', 'Preview every planned action before it touches GitHub.'],
+  ['M3 13h4v-3h3V7h4v3h3v3h4v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6z', 'Docker ready', 'docker compose up. Stays running, keeps its data.'],
+  ['M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', 'Full audit log', 'Every decision and every action, on the record.'],
+];
+$('feats').innerHTML = FEATS.map((f, i) => `<div class="feat" id="ft${i}" style="left:${150 + (i % 3) * 580}px;top:${290 + Math.floor(i / 3) * 340}px"><div class="ic"><svg viewBox="0 0 24 24"><path d="${f[0]}"/></svg></div><h3>${f[1]}</h3><p>${f[2]}</p></div>`).join('');
+function scene6(t) {
+  words($('s6t'), 'Built for maintainers who ship.', t, 40.7, 0.07, 0.5);
+  [...$('s6t').children].forEach((c, i) => { if (i >= 3) c.style.cssText += ';background:linear-gradient(100deg,#ffffff 10%,#9be9a8 55%,#58a6ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent'; });
+  FEATS.forEach((_, i) => {
+    const at = T.s6.cards[i]; const k = E.out5(prog(t, at - 0.2, at + 0.45));
+    const el = $('ft' + i);
+    put(el, { y: (1 - k) * 90, s: 0.92 + 0.08 * k, o: k, b: (1 - k) * 12 });
+    const h = Math.max(0, 1 - (t - at) / 0.6);
+    el.style.borderColor = `rgba(63,185,80,${0.12 + 0.6 * h})`; el.style.boxShadow = h > 0 ? `0 0 ${60 * h}px rgba(63,185,80,${0.25 * h})` : 'none';
+  });
+  const out = E.in3(prog(t, 44.1, 44.5)); $('s6').style.opacity = 1 - out; $('s6').style.transform = `scale(${1 + out * 0.08})`;
+}
+
+/* ================= S7 ================= */
+const CMD = 'GH_TOKEN=$(gh auth token) docker compose up -d --build';
+function scene7(t) {
+  const c = T.s7;
+  const tin = E.out5(prog(t, 44.6, 45.1));
+  const typed = Math.floor(clamp((t - c.type0) / (c.type1 - c.type0)) * CMD.length);
+  const caret = Math.floor(t * 2) % 2 === 0 || typed < CMD.length ? '<span class="caret"></span>' : '';
+  let txt = `<span style="color:#3fb950">$</span> ${esc(CMD.slice(0, typed))}`;
+  if (typed < CMD.length) txt += caret;
+  if (t >= 47.15) txt += `\n<span style="color:#3fb950">✔</span> Container pr-shepherd  <span style="color:#3fb950">Started</span>`;
+  if (t >= 47.5) txt += `\n\n<span style="color:#8b949e">→</span> Dashboard live at <span style="color:#58a6ff">http://127.0.0.1:4777</span>`;
+  $('termtxt').innerHTML = txt;
+  const tout = E.in3(prog(t, 48.0, 48.55));
+  put($('term'), { y: (1 - tin) * 80 - tout * 260, s: 0.96 + 0.04 * tin - tout * 0.1, o: tin * (1 - tout) });
+  $('term').style.transformOrigin = '50% 50%';
+  // finale
+  const f = (a, d = 0.6) => E.out5(prog(t, a, a + d));
+  put($('logo2'), { s: E.back(prog(t, c.logo, c.logo + 0.6)), y: 0, o: clamp(prog(t, c.logo, c.logo + 0.2)) });
+  const w1 = $('fin1'); if (!w1._b) { w1._b = 1; w1.innerHTML = 'PR Shepherd'.split('').map((ch) => `<span class="word" style="white-space:pre">${ch}</span>`).join(''); }
+  [...w1.children].forEach((ch, i) => { const k = E.out5(prog(t, c.logo + 0.25 + i * 0.04, c.logo + 0.8 + i * 0.04)); ch.style.opacity = k; ch.style.transform = `translateY(${(1 - k) * 60}px)`; ch.style.filter = `blur(${(1 - k) * 12}px)`; });
+  const k2 = f(c.logo + 0.9); put($('fin2'), { y: (1 - k2) * 40, o: k2, b: (1 - k2) * 12 });
+  const k3 = f(c.url); put($('fin3'), { y: (1 - k3) * 40, o: k3 });
+  const k4 = f(c.url + 0.45); put($('fin4'), { y: (1 - k4) * 30, o: k4 });
+  const fade = prog(t, 50.5, 51.0);
+  $('s7').style.opacity = 1 - fade * 0;
+  // logo gentle float
+  $('logo2').style.transform += ` translateY(${Math.sin(t * 1.6) * 6}px)`;
+  $('fin').style.opacity = 1;
+}
+
+/* ================= global FX ================= */
+const fx = $('fx').getContext('2d');
+const PARTS = Array.from({ length: 140 }, (_, i) => ({ x: rnd(i) * 1920, y: rnd(i + 50) * 1080, z: 0.3 + rnd(i + 90) * 1.2, ph: rnd(i + 130) * 6.28, g: rnd(i + 170) > 0.5 }));
+function drawFX(t) {
+  fx.clearRect(0, 0, 1920, 1080);
+  const b = beatPulse(t);
+  PARTS.forEach((p) => {
+    const x = (p.x + t * 12 * p.z + 1920) % 1920, y = (p.y - t * 20 * p.z + 1080 * 4) % 1080;
+    const a = (0.15 + 0.25 * Math.abs(Math.sin(t * p.z + p.ph))) * (0.6 + b * 0.8);
+    fx.fillStyle = p.g ? `rgba(63,185,80,${a})` : `rgba(88,166,255,${a})`;
+    fx.beginPath(); fx.arc(x, y, 1.2 + p.z * 1.4, 0, 6.283); fx.fill();
+  });
+}
+
+/* ================= master ================= */
+const SC = [['s1', scene1], ['s2', scene2], ['s3', scene3], ['s4', scene4], ['s5a', scene5a], ['s5b', scene5b], ['s6', scene6], ['s7', scene7]];
+window.__render = function (t) {
+  const b = beatPulse(t);
+  $('g1').style.opacity = 0.65 + b * 0.35; $('g1').style.transform = `translate(${Math.sin(t * 0.3) * 80}px,${Math.cos(t * 0.25) * 60}px) scale(${1 + b * 0.12})`;
+  $('g2').style.opacity = 0.6 + b * 0.35; $('g2').style.transform = `translate(${Math.cos(t * 0.27) * 90}px,${Math.sin(t * 0.22) * 60}px) scale(${1 + b * 0.1})`;
+  $('grid').style.transform = `translateY(${(t * 12) % 80}px)`;
+  for (const [name, fn] of SC) {
+    const [a, bnd] = S[name]; const el = $(name);
+    const on = t >= a - 0.01 && t <= bnd + 0.3;
+    el.style.display = on ? 'block' : 'none';
+    if (on) {
+      const fadeIn = name === 's1' ? 1 : name === 's3' ? 1 : E.out3(prog(t, a, a + 0.3));
+      el.style.opacity = 1; fn(t);
+      if (name !== 's3' && name !== 's5b' && name !== 's6') { if (name === 's2') { const o = parseFloat(el.style.opacity); } }
+      if (name === 's4' || name === 's5a' || name === 's7' || name === 's5b' || name === 's6') {
+        const fi = E.out3(prog(t, a, a + 0.35)); const base = parseFloat(el.style.opacity || 1);
+        el.style.opacity = base * fi;
+      }
+      // scene-out fades
+      if (name === 's4') el.style.opacity = parseFloat(el.style.opacity) * (1 - E.in3(prog(t, 28.7, 29.05)));
+      if (name === 's5a') el.style.opacity = parseFloat(el.style.opacity) * (1 - E.in3(prog(t, 34.7, 35.05)));
+    }
+  }
+  drawFX(t);
+  // flashes on hard cuts / impacts
+  const fl = Math.max(Math.exp(-Math.max(0, t - 9.5) * 11) * (t >= 9.5 && t < 11 ? 1 : 0) * 0.9, E.in3(prog(t, 9.3, 9.5)) * (t < 9.5 ? 0.9 : 0), Math.exp(-Math.max(0, t - 40.5) * 0) * 0);
+  $('flash').style.opacity = fl;
+  $('nt').setAttribute('seed', String(1 + Math.floor(t * 24) % 7));
+  $('grain').style.transform = `translate(${(Math.floor(t * 24) * 37) % 40}px,${(Math.floor(t * 24) * 53) % 40}px)`;
+  const endFade = prog(t, 50.55, 51.0); $('stage').style.opacity = 1 - endFade;
+};
+window.__ready = true;
+__render(0);
+</script>
+</body>
+</html>
